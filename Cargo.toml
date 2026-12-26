@@ -1,0 +1,26 @@
+[package]
+name = "eclipse-partitions"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+description = "A partition manager for FreeBSD (gpart, newfs, zpool), built with GTK4 and libadwaita"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "eclipse-partitions"
+path = "src/main.rs"
+
+# The root side: lists the disks and does the changes, refusing what is not
+# safe to change, whatever the window asks.
+[[bin]]
+name = "eclipse-partitions-helper"
+path = "src/bin/helper.rs"
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_12"] }
+
+[profile.release]
+debug = "line-tables-only"

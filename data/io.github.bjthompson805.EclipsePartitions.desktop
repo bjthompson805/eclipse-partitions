@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Partitions
+Comment=See, create, format, grow and label disk partitions
+Exec=/usr/local/bin/eclipse-partitions
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Utility;
+Keywords=disk;partition;gpart;format;zfs;ufs;fat;
