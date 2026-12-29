@@ -5,7 +5,7 @@
 //! stdout, then `@ok` or `@error <why>`. Fields are tab-separated:
 //!
 //!   list    -> disk  NAME DESCR SCHEME FIRST LAST SECTORSIZE
-//!              part  DISK INDEX START END TYPE LABEL ATTRIB OPEN FS FSLABEL MOUNT PROTECTED
+//!              part  DISK INDEX START END TYPE LABEL ATTRIB OPEN FS FSLABEL MOUNT PROTECTED FREE
 //!              free  DISK START END
 //!   create  DISK START SECTORS TYPE LABEL  -> created INDEX
 //!   delete  DISK INDEX
@@ -16,7 +16,8 @@
 //!
 //! START, END and SECTORS are in the disk's sectors, END inclusive, as
 //! gpart has them. PROTECTED is empty, or why the partition is never
-//! changed.
+//! changed. FREE is the bytes free in its file system, or empty when that
+//! can't be told.
 
 /// A partition, as `list` reports it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -37,6 +38,8 @@ pub struct Part {
     pub mount: String,
     /// Why it's never changed (macOS's own), or empty.
     pub protected: String,
+    /// Bytes free in its file system, when that can be told.
+    pub free: Option<u64>,
 }
 
 /// A stretch of a disk: a partition or free space.
@@ -50,6 +53,12 @@ pub struct Segment {
 impl Segment {
     pub fn sectors(&self) -> u64 {
         self.end + 1 - self.start
+    }
+
+    /// How full its file system is, 0 to 1, when that can be told.
+    pub fn used(&self, sector_size: u64) -> Option<f64> {
+        let free = self.part.as_ref()?.free? as f64;
+        Some((1.0 - free / (self.sectors() * sector_size) as f64).clamp(0.0, 1.0))
     }
 }
 
@@ -117,6 +126,7 @@ pub fn parse_list(lines: &[String]) -> Vec<Disk> {
                             fs_label: s(10),
                             mount: s(11),
                             protected: s(12),
+                            free: f.get(13).and_then(|s| s.parse().ok()),
                         }),
                     });
                 }
@@ -170,7 +180,7 @@ mod tests {
     fn list_round_trip() {
         let lines: Vec<String> = [
             "disk\tnda0\tAPPLE SSD\tGPT\t6\t99\t4096",
-            "part\tnda0\t2\t50\t99\tfreebsd-ufs\tfreebsd\t\t0\tufs\t\t\t",
+            "part\tnda0\t2\t50\t99\tfreebsd-ufs\tfreebsd\t\t0\tufs\t\t\t\t4096",
             "free\tnda0\t40\t49",
             "part\tnda0\t1\t6\t39\t!69646961\tiBoot\t\t0\t\t\t\tApple's system partition",
         ]
@@ -184,6 +194,9 @@ mod tests {
         assert_eq!(d.segments[2].sectors(), 50);
         assert_eq!(d.size(), 94 * 4096);
         assert_eq!(d.segments[0].part.as_ref().unwrap().protected, "Apple's system partition");
+        assert_eq!(d.segments[2].part.as_ref().unwrap().free, Some(4096));
+        assert_eq!(d.segments[0].part.as_ref().unwrap().free, None);
+        assert_eq!(d.segments[2].used(4096), Some(49.0 / 50.0));
     }
 
     #[test]

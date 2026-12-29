@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::process::Command;
 
+mod space;
+
 use eclipse_partitions::field;
 
 /// Eclipse FreeBSD's APFS reader (its installer's): one "ROLE NAME" line per
@@ -262,7 +264,7 @@ fn list(out: &mut impl Write) -> R<()> {
         for p in &d.parts {
             let _ = writeln!(
                 out,
-                "part\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                "part\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                 d.name,
                 p.index,
                 p.start,
@@ -274,7 +276,8 @@ fn list(out: &mut impl Write) -> R<()> {
                 field(&p.fs),
                 field(&p.fs_label),
                 field(&p.mount),
-                field(&p.protected)
+                field(&p.protected),
+                space::free(&format!("/dev/{}", p.name), &p.fs, &p.mount).map(|b| b.to_string()).unwrap_or_default()
             );
         }
         for (s, e) in free_space(&d) {

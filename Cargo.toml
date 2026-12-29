@@ -16,7 +16,7 @@ path = "src/main.rs"
 # safe to change, whatever the window asks.
 [[bin]]
 name = "eclipse-partitions-helper"
-path = "src/bin/helper.rs"
+path = "src/bin/helper/main.rs"
 
 [dependencies]
 adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }

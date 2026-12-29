@@ -1,8 +1,9 @@
 //! A disk drawn to scale: each partition coloured by what's on it, macOS's
-//! dimmed, free space as an outline, the chosen stretch ringed. Click one to
+//! dimmed, free space as an outline, the chosen stretch ringed. The part of a
+//! file system that's in use is solid, the rest of it paler. Click one to
 //! choose it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::f64::consts::PI;
 use std::rc::Rc;
 
@@ -78,6 +79,7 @@ pub fn rounded(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
 pub struct DiskMap {
     pub area: gtk::DrawingArea,
     segments: Rc<RefCell<Vec<Segment>>>,
+    sector_size: Rc<Cell<u64>>,
     chosen: Rc<RefCell<Option<usize>>>,
 }
 
@@ -87,8 +89,9 @@ impl DiskMap {
         let area = gtk::DrawingArea::builder().content_height(56).hexpand(true).has_tooltip(true).build();
         let segments: Rc<RefCell<Vec<Segment>>> = Rc::default();
         let chosen: Rc<RefCell<Option<usize>>> = Rc::default();
+        let sector_size = Rc::new(Cell::new(512));
         area.set_draw_func({
-            let (segments, chosen) = (segments.clone(), chosen.clone());
+            let (segments, chosen, sector_size) = (segments.clone(), chosen.clone(), sector_size.clone());
             move |area, cr, w, h| {
                 let (w, h) = (f64::from(w), f64::from(h));
                 let fg = area.color();
@@ -105,8 +108,22 @@ impl DiskMap {
                         let _ = cr.stroke();
                         cr.set_dash(&[], 0.0);
                     } else {
-                        set(cr, &c, a);
-                        let _ = cr.fill();
+                        match s.used(sector_size.get()) {
+                            Some(used) => {
+                                set(cr, &c, a * 0.45);
+                                let _ = cr.fill_preserve();
+                                let _ = cr.save();
+                                cr.clip();
+                                cr.rectangle(x, 2.0, sw * used, h - 4.0);
+                                set(cr, &c, a);
+                                let _ = cr.fill();
+                                let _ = cr.restore();
+                            }
+                            None => {
+                                set(cr, &c, a);
+                                let _ = cr.fill();
+                            }
+                        }
                     }
                     if *chosen.borrow() == Some(i) {
                         rounded(cr, x - 1.0, 1.0, sw + 2.0, h - 2.0, 9.0);
@@ -145,7 +162,10 @@ impl DiskMap {
                 let segs = segments.borrow();
                 let s = &segs[i];
                 tip.set_text(Some(&match &s.part {
-                    Some(p) => format!("Partition {}: {}", p.index, eclipse_partitions::kind_name(&p.kind)),
+                    Some(p) => {
+                        let free = p.free.map(|b| format!(", {} free", eclipse_partitions::human(b))).unwrap_or_default();
+                        format!("Partition {}: {}{free}", p.index, eclipse_partitions::kind_name(&p.kind))
+                    }
                     None => "Free space".into(),
                 }));
                 true
@@ -164,10 +184,11 @@ impl DiskMap {
         }
         area.add_controller(click);
         area.set_cursor_from_name(Some("pointer"));
-        DiskMap { area, segments, chosen }
+        DiskMap { area, segments, sector_size, chosen }
     }
 
-    pub fn set_segments(&self, segments: Vec<Segment>) {
+    pub fn set_segments(&self, segments: Vec<Segment>, sector_size: u64) {
+        self.sector_size.set(sector_size);
         *self.segments.borrow_mut() = segments;
         *self.chosen.borrow_mut() = None;
         self.area.queue_draw();

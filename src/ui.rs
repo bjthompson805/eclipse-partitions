@@ -155,13 +155,18 @@ impl Ui {
         } else {
             format!("{}, {}, {} partition table", d.name, human(d.size()), d.scheme)
         });
-        self.map.set_segments(d.segments.clone());
+        self.map.set_segments(d.segments.clone(), d.sector_size);
         self.list.remove_all();
         for s in &d.segments {
             let (title, subtitle) = match &s.part {
                 Some(p) => {
                     let what = if p.fs.is_empty() { kind_name(&p.kind).to_owned() } else { fs_name(&p.fs).to_owned() };
                     let mut about = Vec::new();
+                    match p.free {
+                        Some(free) => about.push(format!("{} free", human(free))),
+                        None if p.fs == "zfs" => about.push("free space unknown until the pool is imported".into()),
+                        None => {}
+                    }
                     if !p.label.is_empty() {
                         about.push(format!("label {}", p.label));
                     }

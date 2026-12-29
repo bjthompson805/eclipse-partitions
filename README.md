@@ -8,8 +8,9 @@ whose live system ships it, and runs on any FreeBSD with a GPT disk.
 ## What it does
 
 - **See**: every disk, its partitions and free space to scale, with each
-  one's type, label, file system (UFS, ZFS, FAT, APFS), size, and where it's
-  mounted or which pool it's in.
+  one's type, label, file system (UFS, ZFS, FAT, APFS), size, free space, and
+  where it's mounted or which pool it's in. A ZFS pool's free space shows
+  only while it's imported.
 - **Create** a partition in free space, for FreeBSD UFS, a new ZFS pool,
   FAT32 (which macOS reads and writes too) or swap; **delete** one.
 - **Format** a partition: UFS (`newfs -U -j`), FAT32 (`newfs_msdos -F 32`)
